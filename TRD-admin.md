@@ -2,7 +2,7 @@
 
 > **Document Version:** 1.1.0  
 > **Target Audience:** Admin Frontend Engineers, Full-Stack Developers, QA  
-> **Scope:** `admin/` frontend workspace  
+> **Scope:** `admin-frontend/` frontend workspace  
 > **Backend Service:** Admin Backend (`admin-backend/`, default port `5001`)  
 > **API Contracts Reference:** `shared/admin-api-contracts.md`  
 > **Platform Standard:** React 19 + Vite + Tailwind CSS v4 + Redux Toolkit + Base UI Nova  
@@ -40,10 +40,10 @@ The **Japaika Admin Portal** is an enterprise-grade administration console desig
 
 ## 3. Directory & File Architecture
 
-The admin application follows a modular, feature-oriented structure inside `admin/src/`:
+The admin application follows a modular, feature-oriented structure inside `admin-frontend/src/`:
 
 ```text
-admin/
+admin-frontend/
 ├── public/                     # Static public assets (favicons, manifests)
 ├── src/
 │   ├── app/                    # Global Redux configuration
@@ -229,7 +229,7 @@ The admin console leverages shadcn/ui configured with `@base-ui/react` and the *
 - Admin Backend service running on `http://localhost:5001`
 
 ### 8.2 Environment Configuration
-Create a `.env` file in `admin/`:
+Create a `.env` file in `admin-frontend/`:
 ```env
 VITE_ADMIN_API_BASE_URL=http://localhost:5001/api/v1/admin
 ```
