@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RefundOrderDialog } from '@/components/orders/RefundOrderDialog'
+import { PACK_TYPES, getPackTypeMeta } from '@/lib/constants'
 
 const OrderDetailsModal = lazy(() =>
   import('@/components/orders/OrderDetailsModal').then((m) => ({
@@ -39,6 +40,7 @@ import {
   Copy,
   Check,
   Filter,
+  Layers,
   RotateCcw,
   Printer,
   Download,
@@ -55,6 +57,11 @@ const STATUS_FILTERS = [
   { label: 'Refunded', value: 'refunded' },
 ]
 
+const PRODUCT_TYPE_FILTERS = [
+  { label: 'All Types', value: 'all' },
+  ...PACK_TYPES.map((pt) => ({ label: pt.label, value: pt.id })),
+]
+
 export function OrdersPage() {
   const dispatch = useDispatch()
   const { orders, pagination, loadingList, exportingCsv, printingInvoiceId } = useSelector(
@@ -64,6 +71,7 @@ export function OrdersPage() {
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [productTypeFilter, setProductTypeFilter] = useState('all')
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
   const [modalOpen, setModalOpen] = useState(false)
@@ -86,10 +94,11 @@ export function OrdersPage() {
         page,
         limit,
         status: statusFilter,
+        product_type: productTypeFilter,
         search: debouncedSearch,
       })
     )
-  }, [dispatch, page, limit, statusFilter, debouncedSearch])
+  }, [dispatch, page, limit, statusFilter, productTypeFilter, debouncedSearch])
 
   useEffect(() => {
     loadOrders()
@@ -113,6 +122,9 @@ export function OrdersPage() {
     try {
       const filters = {}
       if (statusFilter && statusFilter !== 'all') filters.status = statusFilter
+      if (productTypeFilter && productTypeFilter !== 'all') {
+        filters.product_type = productTypeFilter
+      }
       if (debouncedSearch && debouncedSearch.trim()) filters.search = debouncedSearch.trim()
       const res = await dispatch(exportOrdersCsvThunk(filters)).unwrap()
       toast.success(`Exported orders CSV: ${res.filename}`)
@@ -316,34 +328,62 @@ export function OrdersPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 rounded-2xl border border-border/60 bg-card/50 backdrop-blur-sm">
-        {/* Search */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search email, order ID, Razorpay ID..."
-            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-background/80 border border-border/70 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-foreground placeholder:text-muted-foreground"
-          />
+      <div className="flex flex-col gap-3 p-4 rounded-2xl border border-border/60 bg-card/50 backdrop-blur-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Search */}
+          <div className="relative flex-1 max-w-md">
+            <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search email, order ID, Razorpay ID..."
+              className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-background/80 border border-border/70 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-foreground placeholder:text-muted-foreground"
+            />
+          </div>
+
+          {/* Status Filter Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+            <span className="text-xs text-muted-foreground mr-1 flex items-center gap-1.5 font-medium">
+              <Filter className="size-3.5" />
+              Status:
+            </span>
+            {STATUS_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(f.value)
+                  setPage(1)
+                }}
+                className={`px-3 py-1.5 text-xs rounded-xl font-medium transition-colors whitespace-nowrap ${
+                  statusFilter === f.value
+                    ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
+                    : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Status Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+        {/* Product Type Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto pt-2 border-t border-border/40">
           <span className="text-xs text-muted-foreground mr-1 flex items-center gap-1.5 font-medium">
-            <Filter className="size-3.5" />
-            Status:
+            <Layers className="size-3.5" />
+            Pack Type:
           </span>
-          {STATUS_FILTERS.map((f) => (
+          {PRODUCT_TYPE_FILTERS.map((f) => (
             <button
               key={f.value}
+              type="button"
               onClick={() => {
-                setStatusFilter(f.value)
+                setProductTypeFilter(f.value)
                 setPage(1)
               }}
-              className={`px-3 py-1.5 text-xs rounded-xl font-medium transition-colors ${
-                statusFilter === f.value
+              className={`px-3 py-1.5 text-xs rounded-xl font-medium transition-colors whitespace-nowrap ${
+                productTypeFilter === f.value
                   ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
                   : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
@@ -470,18 +510,32 @@ export function OrdersPage() {
 
                     {/* Pack / Item Title */}
                     <TableCell>
-                      <div className="flex flex-col">
-                        <span className="text-sm text-foreground font-medium">
-                          {order.item_title || order.product_code || '—'}
-                        </span>
-                        {order.credits_to_grant && (
-                          <span className="text-xs text-primary font-medium">
-                            +{order.credits_to_grant}{' '}
-                            {order.product_type === 'report_pack' ? 'Report' : 'Question'} Credit
-                            {Number(order.credits_to_grant) === 1 ? '' : 's'}
-                          </span>
-                        )}
-                      </div>
+                      {(() => {
+                        const typeMeta = getPackTypeMeta(order.product_type)
+                        return (
+                          <div className="flex flex-col gap-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-sm text-foreground font-medium">
+                                {order.item_title || order.product_code || '—'}
+                              </span>
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] px-1.5 py-0 font-medium ${typeMeta.badgeClass}`}
+                              >
+                                {typeMeta.label}
+                              </Badge>
+                            </div>
+                            {order.credits_to_grant > 0 && (
+                              <span className="text-xs text-primary font-medium">
+                                +{order.credits_to_grant}{' '}
+                                {Number(order.credits_to_grant) === 1
+                                  ? typeMeta.creditSingular
+                                  : typeMeta.creditLabel}
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })()}
                     </TableCell>
 
                     {/* Total Amount */}

@@ -21,6 +21,7 @@ import {
   MapPin,
   Sparkles,
   FileText,
+  CalendarRange,
   User,
   Compass,
   CheckCircle2,
@@ -232,22 +233,22 @@ export function UserDetailsModal({ open, onOpenChange, onAdjustCredits }) {
                 </div>
               </div>
 
-              {/* 2-Column Credit Balances Section */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {/* 3-Column Credit Balances Section */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {/* Question Credits Card */}
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5">
-                  <div className="space-y-0.5">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2.5">
+                  <div className="space-y-0.5 min-w-0">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                      <Sparkles className="size-3.5 text-primary" />
-                      <span>Question Credits</span>
+                      <Sparkles className="size-3.5 text-primary shrink-0" />
+                      <span className="truncate">Questions</span>
                     </div>
-                    <div className="font-mono text-[10px] text-muted-foreground">
+                    <div className="font-mono text-[10px] text-muted-foreground truncate">
                       credit_balance
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-xl font-bold tracking-tight text-foreground">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono text-lg font-bold tracking-tight text-foreground">
                       {selectedUser.credit_balance ?? 0}
                     </span>
                     <Button
@@ -255,28 +256,28 @@ export function UserDetailsModal({ open, onOpenChange, onAdjustCredits }) {
                       variant="outline"
                       size="xs"
                       onClick={() => onAdjustCredits?.(selectedUser, 'questions')}
-                      className="gap-1 border-primary/35 bg-primary/10 text-primary hover:bg-primary/20"
+                      className="gap-1 border-primary/35 bg-primary/10 text-primary hover:bg-primary/20 px-2"
+                      title="Adjust Question Credits"
                     >
                       <SlidersHorizontal className="size-3" />
-                      <span>Adjust</span>
                     </Button>
                   </div>
                 </div>
 
                 {/* Report Credits Card */}
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-sky-500/25 bg-sky-500/5 px-3.5 py-2.5">
-                  <div className="space-y-0.5">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 px-3 py-2.5">
+                  <div className="space-y-0.5 min-w-0">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                      <FileText className="size-3.5 text-sky-500" />
-                      <span>Report Credits</span>
+                      <FileText className="size-3.5 text-sky-500 shrink-0" />
+                      <span className="truncate">Reports</span>
                     </div>
-                    <div className="font-mono text-[10px] text-muted-foreground">
+                    <div className="font-mono text-[10px] text-muted-foreground truncate">
                       report_credits
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-xl font-bold tracking-tight text-foreground">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono text-lg font-bold tracking-tight text-foreground">
                       {selectedUser.report_credits ?? 0}
                     </span>
                     <Button
@@ -284,10 +285,39 @@ export function UserDetailsModal({ open, onOpenChange, onAdjustCredits }) {
                       variant="outline"
                       size="xs"
                       onClick={() => onAdjustCredits?.(selectedUser, 'reports')}
-                      className="gap-1 border-sky-500/35 bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20"
+                      className="gap-1 border-sky-500/35 bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 px-2"
+                      title="Adjust Report Credits"
                     >
                       <SlidersHorizontal className="size-3" />
-                      <span>Adjust</span>
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Yearly Forecast Credits Card */}
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2.5">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <CalendarRange className="size-3.5 text-amber-500 shrink-0" />
+                      <span className="truncate">Yearly Forecast</span>
+                    </div>
+                    <div className="font-mono text-[10px] text-muted-foreground truncate">
+                      yearly_forecast_credits
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono text-lg font-bold tracking-tight text-foreground">
+                      {selectedUser.yearly_forecast_credits ?? 0}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => onAdjustCredits?.(selectedUser, 'yearly_forecast')}
+                      className="gap-1 border-amber-500/35 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 px-2"
+                      title="Adjust Yearly Forecast Credits"
+                    >
+                      <SlidersHorizontal className="size-3" />
                     </Button>
                   </div>
                 </div>
@@ -301,8 +331,11 @@ export function UserDetailsModal({ open, onOpenChange, onAdjustCredits }) {
                     <span>
                       Last adjusted{' '}
                       <strong>
-                        {lastAdjustment.credit_type === 'reports'
+                        {lastAdjustment.credit_type === 'reports' ||
+                        lastAdjustment.credit_type === 'report_pack'
                           ? 'Report Credits'
+                          : lastAdjustment.credit_type === 'yearly_forecast'
+                          ? 'Yearly Forecast Credits'
                           : 'Question Credits'}
                       </strong>
                       :{' '}

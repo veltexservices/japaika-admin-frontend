@@ -33,6 +33,8 @@ import {
   Users,
   Sparkles,
   FileText,
+  CalendarRange,
+  SlidersHorizontal,
   X,
   Download,
   Loader2,
@@ -104,7 +106,11 @@ export function UsersPage() {
   const handleOpenAdjustCredits = (user, initialType = 'questions') => {
     setCreditsModalUserId(user.id)
     setCreditsModalFallbackUser(user)
-    setCreditsModalType(initialType === 'reports' ? 'reports' : 'questions')
+    const validType =
+      initialType === 'reports' || initialType === 'yearly_forecast'
+        ? initialType
+        : 'questions'
+    setCreditsModalType(validType)
     setCreditsModalOpen(true)
   }
 
@@ -351,7 +357,7 @@ export function UsersPage() {
                       </div>
                     </TableCell>
 
-                    {/* Credit Balances (Question Credits & Report Credits) */}
+                    {/* Credit Balances (Question, Report & Yearly Forecast Credits) */}
                     <TableCell className="py-3.5">
                       <div className="flex flex-col items-start gap-1 text-xs">
                         <button
@@ -362,7 +368,7 @@ export function UsersPage() {
                         >
                           <Sparkles className="size-3 text-primary shrink-0" />
                           <span className="font-mono font-semibold">{u.credit_balance ?? 0}</span>
-                          <span className="text-[11px] text-muted-foreground">Question Credits</span>
+                          <span className="text-[11px] text-muted-foreground">Questions</span>
                         </button>
 
                         <button
@@ -373,7 +379,18 @@ export function UsersPage() {
                         >
                           <FileText className="size-3 text-sky-500 shrink-0" />
                           <span className="font-mono font-semibold">{u.report_credits ?? 0}</span>
-                          <span className="text-[11px] text-muted-foreground">Report Credits</span>
+                          <span className="text-[11px] text-muted-foreground">Reports</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAdjustCredits(u, 'yearly_forecast')}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/20 bg-amber-500/5 px-2 py-0.5 text-foreground transition-colors hover:border-amber-500/40 hover:bg-amber-500/10"
+                          title="Click to adjust Yearly Forecast Credits (yearly_forecast_credits)"
+                        >
+                          <CalendarRange className="size-3 text-amber-500 shrink-0" />
+                          <span className="font-mono font-semibold">{u.yearly_forecast_credits ?? 0}</span>
+                          <span className="text-[11px] text-muted-foreground">Yearly Forecast</span>
                         </button>
                       </div>
                     </TableCell>
@@ -440,21 +457,10 @@ export function UsersPage() {
                           size="xs"
                           onClick={() => handleOpenAdjustCredits(u, 'questions')}
                           className="gap-1 text-xs hover:border-primary/50 hover:text-primary"
-                          title="Manage Question Credits (credit_balance)"
+                          title="Manage Question, Report & Yearly Forecast Credits"
                         >
-                          <Sparkles className="size-3 text-primary" />
-                          <span>Question</span>
-                        </Button>
-
-                        <Button
-                          variant="outline"
-                          size="xs"
-                          onClick={() => handleOpenAdjustCredits(u, 'reports')}
-                          className="gap-1 text-xs hover:border-sky-500/50 hover:text-sky-600 dark:hover:text-sky-400"
-                          title="Manage Report Credits (report_credits)"
-                        >
-                          <FileText className="size-3 text-sky-500" />
-                          <span>Report</span>
+                          <SlidersHorizontal className="size-3 text-primary" />
+                          <span>Credits</span>
                         </Button>
 
                         <Button

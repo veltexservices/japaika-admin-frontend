@@ -32,6 +32,25 @@ const ALL_PERMISSION_KEYS = PERMISSION_MODULES.flatMap((m) =>
   m.actions.map((action) => `${m.key}:${action}`)
 )
 
+function normalizePermissions(rawPermissions) {
+  const list = parseArray(rawPermissions)
+  const normalized = new Set()
+  for (const perm of list) {
+    if (perm === 'question_packs:read' || perm === 'report_packs:read') {
+      normalized.add('credit_packs:read')
+    } else if (
+      perm === 'question_packs:write' ||
+      perm === 'report_packs:write'
+    ) {
+      normalized.add('credit_packs:read')
+      normalized.add('credit_packs:write')
+    } else if (ALL_PERMISSION_KEYS.includes(perm)) {
+      normalized.add(perm)
+    }
+  }
+  return Array.from(normalized)
+}
+
 export function AdminModal({ open, onOpenChange, adminToEdit = null }) {
   const dispatch = useDispatch()
   const { submitting, error } = useSelector((state) => state.admins)
@@ -43,7 +62,7 @@ export function AdminModal({ open, onOpenChange, adminToEdit = null }) {
   const [password, setPassword] = useState('')
   const [role, setRole] = useState('admin')
   const [permissions, setPermissions] = useState(() =>
-    parseArray(adminToEdit?.permissions)
+    normalizePermissions(adminToEdit?.permissions)
   )
   const [showPassword, setShowPassword] = useState(false)
   const [validationError, setValidationError] = useState('')

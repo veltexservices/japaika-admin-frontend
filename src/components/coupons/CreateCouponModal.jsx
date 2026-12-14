@@ -17,7 +17,7 @@ import {
   updateCouponThunk,
 } from '@/features/coupons/couponsApi'
 import { clearCouponsError } from '@/features/coupons/couponsSlice'
-import { parseArray } from '@/lib/constants'
+import { parseArray, PACK_TYPES, getPackTypeMeta } from '@/lib/constants'
 import {
   Tag,
   Percent,
@@ -67,7 +67,7 @@ export function CreateCouponModal({
 }) {
   const dispatch = useDispatch()
   const { isSubmitting, error } = useSelector((state) => state.coupons)
-  const { packs } = useSelector((state) => state.packs)
+  const { packs } = useSelector((state) => state.creditPacks)
 
   const isEditMode = Boolean(couponToEdit?.id)
 
@@ -248,7 +248,7 @@ export function CreateCouponModal({
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Discount Type *
             </Label>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               {DISCOUNT_TYPES.map((type) => {
                 const Icon = type.icon
                 const isSelected = discountType === type.id
@@ -358,12 +358,12 @@ export function CreateCouponModal({
             />
           </div>
 
-          {/* Eligible Question Packs */}
-          <div className="space-y-2">
+          {/* Eligible Credit Packs */}
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-primary" />
-                Eligible Question Packs
+                Eligible Credit Packs
               </Label>
               {applicableProducts.length > 0 && (
                 <button
@@ -376,40 +376,69 @@ export function CreateCouponModal({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              {packs.map((pack) => {
-                const isSelected = applicableProducts.includes(pack.code)
-                return (
-                  <button
-                    type="button"
-                    key={pack.id}
-                    onClick={() => toggleProduct(pack.code)}
-                    className={`p-2.5 rounded-lg border text-left text-xs transition-colors flex items-center justify-between ${
-                      isSelected
-                        ? 'border-primary bg-primary/10 text-primary font-medium'
-                        : 'border-border/60 bg-background/50 hover:bg-muted/40 text-muted-foreground'
-                    }`}
-                  >
-                    <span>
-                      {pack.name} ({pack.credits} Credits)
-                    </span>
-                    <span
-                      className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[10px] ${
-                        isSelected
-                          ? 'bg-primary border-primary text-primary-foreground'
-                          : 'border-border/80'
-                      }`}
-                    >
-                      {isSelected ? '✓' : ''}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+            {packs.length === 0 ? (
+              <p className="text-xs text-muted-foreground italic py-2">
+                No credit packs available yet.
+              </p>
+            ) : (
+              <div className="space-y-3 pt-1">
+                {PACK_TYPES.map((pt) => {
+                  const categoryPacks = packs.filter(
+                    (p) => (p.pack_type || 'questions') === pt.id
+                  )
+                  if (categoryPacks.length === 0) return null
+
+                  return (
+                    <div key={pt.id} className="space-y-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {pt.pluralLabel}
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {categoryPacks.map((pack) => {
+                          const isSelected = applicableProducts.includes(
+                            pack.code
+                          )
+                          const meta = getPackTypeMeta(pack.pack_type)
+                          return (
+                            <button
+                              type="button"
+                              key={pack.id}
+                              onClick={() => toggleProduct(pack.code)}
+                              className={`p-2.5 rounded-lg border text-left text-xs transition-colors flex items-center justify-between gap-2 ${
+                                isSelected
+                                  ? 'border-primary bg-primary/10 text-primary font-medium'
+                                  : 'border-border/60 bg-background/50 hover:bg-muted/40 text-muted-foreground'
+                              }`}
+                            >
+                              <span className="truncate">
+                                {pack.name} ({pack.credits}{' '}
+                                {Number(pack.credits) === 1
+                                  ? meta.creditSingular
+                                  : meta.creditLabel}
+                                )
+                              </span>
+                              <span
+                                className={`w-3.5 h-3.5 shrink-0 rounded border flex items-center justify-center text-[10px] ${
+                                  isSelected
+                                    ? 'bg-primary border-primary text-primary-foreground'
+                                    : 'border-border/80'
+                                }`}
+                              >
+                                {isSelected ? '✓' : ''}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
             <p className="text-[11px] text-muted-foreground">
               {applicableProducts.length === 0
-                ? 'Applies to all packs by default.'
-                : `Applies to ${applicableProducts.length} selected pack(s).`}
+                ? 'Applies to all credit packs by default.'
+                : `Applies to ${applicableProducts.length} selected credit pack(s).`}
             </p>
           </div>
 

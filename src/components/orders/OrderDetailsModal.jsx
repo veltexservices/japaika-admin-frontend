@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { clearSelectedOrder } from '@/features/orders/ordersSlice'
 import { openOrderInvoicePrintThunk } from '@/features/orders/ordersApi'
 import { RefundOrderDialog } from './RefundOrderDialog'
+import { getPackTypeMeta } from '@/lib/constants'
 import {
   Copy,
   Check,
@@ -220,15 +221,31 @@ export function OrderDetailsModal({ open, onOpenChange }) {
                           </strong>
                         </span>
                       )}
+                      {selectedOrder.user?.yearly_forecast_credits !== undefined && (
+                        <span className="text-xs text-muted-foreground">
+                          • Yearly Forecast:{' '}
+                          <strong className="text-foreground">
+                            {selectedOrder.user.yearly_forecast_credits}
+                          </strong>
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 {/* Pack / Item Info */}
                 <div className="rounded-xl border border-border/50 bg-background/60 p-4 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    <Layers className="w-3.5 h-3.5 text-primary" />
-                    Item Purchased
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <Layers className="w-3.5 h-3.5 text-primary" />
+                      Item Purchased
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={`text-[10px] px-1.5 py-0 font-medium ${getPackTypeMeta(selectedOrder.product_type).badgeClass}`}
+                    >
+                      {getPackTypeMeta(selectedOrder.product_type).label}
+                    </Badge>
                   </div>
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-foreground truncate">
@@ -236,10 +253,7 @@ export function OrderDetailsModal({ open, onOpenChange }) {
                     </p>
                     <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
                       <span>
-                        {selectedOrder.product_type === 'report_pack'
-                          ? 'Report Credits'
-                          : 'Question Credits'}
-                        :{' '}
+                        {getPackTypeMeta(selectedOrder.product_type).creditLabel}:{' '}
                         <strong className="text-foreground">
                           +{selectedOrder.credits_to_grant ?? 0}
                         </strong>

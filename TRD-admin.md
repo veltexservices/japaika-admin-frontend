@@ -11,7 +11,7 @@
 
 ## 1. System Overview & Objectives
 
-The **Japaika Admin Portal** is an enterprise-grade administration console designed to manage user identities, monitor Vedic birth chart bindings, adjust question and report credit allocations, enforce access controls, and oversee platform operations.
+The **Japaika Admin Portal** is an enterprise-grade administration console designed to manage user identities, monitor Vedic birth chart bindings, adjust question, report, and yearly forecast credit allocations, configure unified credit packs and coupons, enforce RBAC access controls, and oversee platform operations.
 
 ### Key Operational Goals
 1. **Secure Administrator Authentication:** Credential-based authentication backed by the dedicated `admins` table (Email + Password, strict `role IN ('admin', 'super_admin')` verification, zero OTP dependencies).
@@ -184,7 +184,7 @@ Base URL: `http://localhost:5001/api/v1/admin`
   - **Data Table Presentation:**
     - User avatar badge with email address and verified icon indicator.
     - Role badge (`user` / `admin`) and color-coded Tier badge (`Free`, `Silver`, `Gold`, `Diamond`).
-    - Jyotish question credits count and Artha Sutram report credits count.
+    - Question credits (`credit_balance`), report credits (`report_credits`), and yearly forecast credits (`yearly_forecast_credits`).
     - Onboarding completion status (Complete vs Pending).
     - Account status badge (`Active` emerald vs `Blocked` rose).
     - Inline Switch toggle for immediate block/unblock action with optimistic state synchronization.

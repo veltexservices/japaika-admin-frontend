@@ -1,9 +1,9 @@
 import { useEffect, useState, useCallback, useMemo, lazy, Suspense } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import {
-  fetchPacksThunk,
-  updatePackThunk,
-} from '@/features/packs/packsApi'
+  fetchCreditPacksThunk,
+  updateCreditPackThunk,
+} from '@/features/creditPacks/creditPacksApi'
 import { fetchCouponsThunk } from '@/features/coupons/couponsApi'
 import {
   Table,
@@ -17,13 +17,12 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Skeleton } from '@/components/ui/skeleton'
-import { DeletePackDialog } from '@/components/packs/DeletePackDialog'
-
-const PackModal = lazy(() =>
-  import('@/components/packs/PackModal').then((m) => ({
-    default: m.PackModal,
-  }))
-)
+import { DeleteCreditPackDialog } from '@/components/creditPacks/DeleteCreditPackDialog'
+import {
+  PACK_TYPES,
+  getPackTypeMeta,
+  hasPermission,
+} from '@/lib/constants'
 import {
   Package,
   Plus,
@@ -36,11 +35,24 @@ import {
   Sparkles,
   Filter,
   Tag,
+  Layers,
+  Percent,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
+const CreditPackModal = lazy(() =>
+  import('@/components/creditPacks/CreditPackModal').then((m) => ({
+    default: m.CreditPackModal,
+  }))
+)
+
+const PACK_TYPE_FILTERS = [
+  { label: 'All Types', value: 'all' },
+  ...PACK_TYPES.map((pt) => ({ label: pt.label, value: pt.id })),
+]
+
 const STATUS_FILTERS = [
-  { label: 'All Packs', value: 'all' },
+  { label: 'All Statuses', value: 'all' },
   { label: 'Active', value: 'true' },
   { label: 'Inactive', value: 'false' },
 ]
@@ -117,11 +129,15 @@ function getTierBadge(tier) {
   }
 }
 
-export function QuestionPacksPage() {
+export function CreditPacksPage() {
   const dispatch = useDispatch()
-  const { packs, loadingList } = useSelector((state) => state.packs)
+  const { admin } = useSelector((state) => state.auth)
+  const { packs, loadingList } = useSelector((state) => state.creditPacks)
+
+  const canWrite = hasPermission(admin, 'credit_packs:write')
 
   const [searchInput, setSearchInput] = useState('')
+  const [packTypeFilter, setPackTypeFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
 
   const [modalOpen, setModalOpen] = useState(false)
@@ -132,12 +148,15 @@ export function QuestionPacksPage() {
 
   const loadPacks = useCallback(() => {
     dispatch(
-      fetchPacksThunk({
+      fetchCreditPacksThunk({
+        pack_type: packTypeFilter,
         is_active: statusFilter,
       })
     )
-    dispatch(fetchCouponsThunk({ is_active: 'true' }))
-  }, [dispatch, statusFilter])
+    if (hasPermission(admin, 'coupons:read')) {
+      dispatch(fetchCouponsThunk({ is_active: 'true' }))
+    }
+  }, [dispatch, packTypeFilter, statusFilter, admin])
 
   useEffect(() => {
     loadPacks()
@@ -159,17 +178,18 @@ export function QuestionPacksPage() {
   }
 
   const handleToggleStatus = async (pack) => {
+    if (!canWrite) return
     const nextStatus = !pack.is_active
     setTogglingId(pack.id)
     const result = await dispatch(
-      updatePackThunk({
+      updateCreditPackThunk({
         id: pack.id,
         packData: { is_active: nextStatus },
       })
     )
     setTogglingId(null)
 
-    if (updatePackThunk.fulfilled.match(result)) {
+    if (updateCreditPackThunk.fulfilled.match(result)) {
       toast.success(
         nextStatus
           ? `Pack "${pack.name}" is now active.`
@@ -185,23 +205,29 @@ export function QuestionPacksPage() {
     return packs.filter((p) => {
       if (!searchInput.trim()) return true
       const q = searchInput.toLowerCase()
+      const meta = getPackTypeMeta(p.pack_type)
       return (
         p.name?.toLowerCase().includes(q) ||
         p.code?.toLowerCase().includes(q) ||
         p.tier?.toLowerCase().includes(q) ||
-        p.title?.toLowerCase().includes(q)
+        p.title?.toLowerCase().includes(q) ||
+        meta.label.toLowerCase().includes(q)
       )
     })
   }, [packs, searchInput])
 
   // Summary Metrics
-  const totalCount = Array.isArray(packs) ? packs.length : 0
-  const activeCount = Array.isArray(packs)
-    ? packs.filter((p) => p.is_active !== false).length
-    : 0
-  const totalCredits = Array.isArray(packs)
-    ? packs.reduce((acc, p) => acc + (Number(p.credits) || 0), 0)
-    : 0
+  const allPacks = Array.isArray(packs) ? packs : []
+  const totalCount = allPacks.length
+  const activeCount = allPacks.filter((p) => p.is_active !== false).length
+  const linkedOffersCount = allPacks.filter(
+    (p) => Boolean(p.default_coupon_id || p.offer?.coupon_code)
+  ).length
+  const questionsCount = allPacks.filter((p) => p.pack_type === 'questions').length
+  const reportsCount = allPacks.filter((p) => p.pack_type === 'report_pack').length
+  const forecastCount = allPacks.filter(
+    (p) => p.pack_type === 'yearly_forecast'
+  ).length
 
   return (
     <div className="space-y-7">
@@ -210,10 +236,10 @@ export function QuestionPacksPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
             <Package className="size-7 text-primary" />
-            Question Packs
+            Credit Packs
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Configure question credit bundles, tier allocations, and multi-currency pricing.
+            Unified catalog for Questions, Reports, and Yearly Forecast bundles with base pricing and auto-applied coupons.
           </p>
         </div>
 
@@ -231,14 +257,16 @@ export function QuestionPacksPage() {
             Refresh
           </Button>
 
-          <Button
-            size="sm"
-            onClick={handleOpenCreate}
-            className="gap-2 h-9.5 px-4 rounded-xl shadow-xs font-semibold"
-          >
-            <Plus className="size-4" />
-            Create Pack
-          </Button>
+          {canWrite && (
+            <Button
+              size="sm"
+              onClick={handleOpenCreate}
+              className="gap-2 h-9.5 px-4 rounded-xl shadow-xs font-semibold"
+            >
+              <Plus className="size-4" />
+              Create Pack
+            </Button>
+          )}
         </div>
       </div>
 
@@ -251,8 +279,12 @@ export function QuestionPacksPage() {
               <Package className="size-4" />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-foreground font-mono">{totalCount}</p>
-          <p className="text-xs text-muted-foreground">Bundles in catalog</p>
+          <p className="text-2xl sm:text-3xl font-bold text-foreground font-mono">
+            {totalCount}
+          </p>
+          <p className="text-xs text-muted-foreground font-mono">
+            {questionsCount}Q • {reportsCount}R • {forecastCount}YF
+          </p>
         </div>
 
         <div className="p-5 rounded-2xl border border-border/60 bg-card/60 backdrop-blur-sm shadow-xs space-y-1.5">
@@ -270,13 +302,15 @@ export function QuestionPacksPage() {
 
         <div className="p-5 rounded-2xl border border-border/60 bg-card/60 backdrop-blur-sm shadow-xs space-y-1.5">
           <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold uppercase tracking-wider">
-            <span>Total Catalog Credits</span>
+            <span>Auto-Offer Packs</span>
             <div className="size-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <Coins className="size-4" />
+              <Percent className="size-4" />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-foreground font-mono">{totalCredits}</p>
-          <p className="text-xs text-muted-foreground">Combined question credits</p>
+          <p className="text-2xl sm:text-3xl font-bold text-foreground font-mono">
+            {linkedOffersCount}
+          </p>
+          <p className="text-xs text-muted-foreground">With linked default coupon</p>
         </div>
 
         <div className="p-5 rounded-2xl border border-border/60 bg-card/60 backdrop-blur-sm shadow-xs space-y-1.5">
@@ -286,13 +320,15 @@ export function QuestionPacksPage() {
               <Sparkles className="size-4" />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-foreground font-mono">2 Currencies</p>
+          <p className="text-2xl sm:text-3xl font-bold text-foreground font-mono">
+            2 Currencies
+          </p>
           <p className="text-xs text-muted-foreground font-mono">INR • USD</p>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-border/60 bg-card/50 backdrop-blur-sm">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 rounded-2xl border border-border/60 bg-card/50 backdrop-blur-sm">
         {/* Search */}
         <div className="relative flex-1 max-w-md">
           <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -300,34 +336,59 @@ export function QuestionPacksPage() {
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search packs by name, code, or tier..."
+            placeholder="Search packs by name, code, category, or tier..."
             className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-background/80 border border-border/70 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-foreground placeholder:text-muted-foreground"
           />
         </div>
 
-        {/* Status Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-          <span className="text-xs text-muted-foreground mr-1 flex items-center gap-1.5 font-medium">
-            <Filter className="size-3.5" />
-            Status:
-          </span>
-          {STATUS_FILTERS.map((f) => (
-            <button
-              key={f.value}
-              onClick={() => setStatusFilter(f.value)}
-              className={`px-3 py-1.5 text-xs rounded-xl font-medium transition-colors ${
-                statusFilter === f.value
-                  ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                  : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-4">
+          {/* Pack Type Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            <span className="text-xs text-muted-foreground mr-1 flex items-center gap-1.5 font-medium">
+              <Layers className="size-3.5" />
+              Category:
+            </span>
+            {PACK_TYPE_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                onClick={() => setPackTypeFilter(f.value)}
+                className={`px-3 py-1.5 text-xs rounded-xl font-medium transition-colors whitespace-nowrap ${
+                  packTypeFilter === f.value
+                    ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
+                    : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Status Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            <span className="text-xs text-muted-foreground mr-1 flex items-center gap-1.5 font-medium">
+              <Filter className="size-3.5" />
+              Status:
+            </span>
+            {STATUS_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                onClick={() => setStatusFilter(f.value)}
+                className={`px-3 py-1.5 text-xs rounded-xl font-medium transition-colors whitespace-nowrap ${
+                  statusFilter === f.value
+                    ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
+                    : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Question Packs Data Table */}
+      {/* Unified Credit Packs Data Table */}
       <div className="rounded-2xl border border-border/60 bg-card/80 backdrop-blur-sm overflow-hidden shadow-xs">
         <Table>
           <TableHeader>
@@ -339,20 +400,25 @@ export function QuestionPacksPage() {
                 Pack Details
               </TableHead>
               <TableHead className="font-semibold text-xs text-foreground uppercase tracking-wider">
-                Question Credits
+                Category
               </TableHead>
               <TableHead className="font-semibold text-xs text-foreground uppercase tracking-wider">
-                Tier Access
+                Credits Granted
               </TableHead>
-              <TableHead className="font-semibold text-xs text-foreground uppercase tracking-wider min-w-[200px]">
-                Offer Price (INR & USD)
+              <TableHead className="font-semibold text-xs text-foreground uppercase tracking-wider">
+                Tier
+              </TableHead>
+              <TableHead className="font-semibold text-xs text-foreground uppercase tracking-wider min-w-[210px]">
+                Pricing &amp; Offer (INR &amp; USD)
               </TableHead>
               <TableHead className="text-center font-semibold text-xs text-foreground uppercase tracking-wider w-[120px]">
                 Status
               </TableHead>
-              <TableHead className="text-right font-semibold text-xs text-foreground uppercase tracking-wider w-[120px]">
-                Actions
-              </TableHead>
+              {canWrite && (
+                <TableHead className="text-right font-semibold text-xs text-foreground uppercase tracking-wider w-[110px]">
+                  Actions
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -367,7 +433,10 @@ export function QuestionPacksPage() {
                     <Skeleton className="h-3.5 w-24" />
                   </TableCell>
                   <TableCell>
-                    <Skeleton className="h-5 w-20" />
+                    <Skeleton className="h-5 w-20 rounded-full" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className="h-5 w-24" />
                   </TableCell>
                   <TableCell>
                     <Skeleton className="h-5 w-16 rounded-full" />
@@ -378,19 +447,23 @@ export function QuestionPacksPage() {
                   <TableCell className="text-center">
                     <Skeleton className="h-5 w-10 mx-auto rounded-full" />
                   </TableCell>
-                  <TableCell className="text-right">
-                    <Skeleton className="h-8 w-16 ml-auto rounded" />
-                  </TableCell>
+                  {canWrite && (
+                    <TableCell className="text-right">
+                      <Skeleton className="h-8 w-16 ml-auto rounded" />
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             ) : packList.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-44 text-center">
+                <TableCell colSpan={canWrite ? 8 : 7} className="h-44 text-center">
                   <div className="flex flex-col items-center justify-center text-muted-foreground space-y-2">
                     <Package className="w-8 h-8 opacity-40" />
-                    <p className="text-sm font-medium">No question packs found.</p>
+                    <p className="text-sm font-medium">No credit packs found.</p>
                     <p className="text-xs">
-                      Click &ldquo;Create Pack&rdquo; above to set up a new question bundle.
+                      {canWrite
+                        ? 'Click "Create Pack" above to add a Questions, Reports, or Yearly Forecast pack.'
+                        : 'Try adjusting your category or status filter.'}
                     </p>
                   </div>
                 </TableCell>
@@ -398,21 +471,11 @@ export function QuestionPacksPage() {
             ) : (
               packList.map((pack) => {
                 const isToggling = togglingId === pack.id
+                const typeMeta = getPackTypeMeta(pack.pack_type)
                 const pricesMap = parsePrices(pack.prices)
 
-                const inrBase =
-                  pricesMap.INR?.basePrice !== undefined
-                    ? pricesMap.INR.basePrice
-                    : pricesMap.INR?.originalPrice !== undefined
-                    ? pricesMap.INR.originalPrice
-                    : pricesMap.INR?.offerPrice
-
-                const usdBase =
-                  pricesMap.USD?.basePrice !== undefined
-                    ? pricesMap.USD.basePrice
-                    : pricesMap.USD?.originalPrice !== undefined
-                    ? pricesMap.USD.originalPrice
-                    : pricesMap.USD?.offerPrice
+                const inrBase = pricesMap.INR?.basePrice
+                const usdBase = pricesMap.USD?.basePrice
 
                 const offerTelemetry = pack.offer
                 const hasOffer = Boolean(
@@ -445,7 +508,7 @@ export function QuestionPacksPage() {
                     {/* Pack Details: Name, Code, Title */}
                     <TableCell>
                       <div className="flex flex-col gap-0.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-bold text-foreground">
                             {pack.name}
                           </span>
@@ -456,22 +519,34 @@ export function QuestionPacksPage() {
                           )}
                         </div>
                         {pack.title && (
-                          <span className="text-xs text-muted-foreground truncate max-w-[240px]">
+                          <span className="text-xs text-muted-foreground truncate max-w-[260px]">
                             {pack.title}
                           </span>
                         )}
                       </div>
                     </TableCell>
 
-                    {/* Question Credits */}
+                    {/* Category Badge */}
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={`text-[11px] font-medium whitespace-nowrap ${typeMeta.badgeClass}`}
+                      >
+                        {typeMeta.label}
+                      </Badge>
+                    </TableCell>
+
+                    {/* Credits Granted */}
                     <TableCell>
                       <div className="flex items-center gap-1.5">
-                        <Coins className="w-3.5 h-3.5 text-amber-500" />
-                        <span className="font-semibold text-sm text-foreground">
+                        <Coins className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        <span className="font-semibold text-sm text-foreground font-mono">
                           +{pack.credits}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          Question Credit{Number(pack.credits) === 1 ? '' : 's'}
+                          {Number(pack.credits) === 1
+                            ? typeMeta.creditSingular
+                            : typeMeta.creditLabel}
                         </span>
                       </div>
                     </TableCell>
@@ -479,7 +554,7 @@ export function QuestionPacksPage() {
                     {/* Tier Access */}
                     <TableCell>{getTierBadge(pack.tier)}</TableCell>
 
-                    {/* Price (INR & USD) + Auto-Coupon */}
+                    {/* Base Price & Auto-Applied Offer (INR & USD) */}
                     <TableCell>
                       <div className="flex flex-col gap-1 text-xs">
                         {/* INR Row */}
@@ -497,10 +572,15 @@ export function QuestionPacksPage() {
                         {/* USD Row */}
                         <div className="flex items-center gap-1.5 font-mono text-muted-foreground text-[11px]">
                           <span>
-                            USD: <strong className="text-foreground">{formatUSD(usdEffective)}</strong>
+                            USD:{' '}
+                            <strong className="text-foreground">
+                              {formatUSD(usdEffective)}
+                            </strong>
                           </span>
                           {hasOffer && Number(usdBase) > Number(usdEffective) && (
-                            <span className="line-through">{formatUSD(usdBase)}</span>
+                            <span className="line-through">
+                              {formatUSD(usdBase)}
+                            </span>
                           )}
                         </div>
 
@@ -525,7 +605,7 @@ export function QuestionPacksPage() {
                         <Switch
                           checked={pack.is_active !== false}
                           onCheckedChange={() => handleToggleStatus(pack)}
-                          disabled={isToggling}
+                          disabled={isToggling || !canWrite}
                           className="data-[state=checked]:bg-emerald-500"
                         />
                         <span
@@ -541,28 +621,30 @@ export function QuestionPacksPage() {
                     </TableCell>
 
                     {/* Actions: Edit & Delete */}
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleOpenEdit(pack)}
-                          className="h-8 w-8 hover:text-primary hover:bg-primary/10 rounded-lg"
-                          title="Edit Pack"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleOpenDelete(pack)}
-                          className="h-8 w-8 hover:text-rose-600 hover:bg-rose-500/10 rounded-lg text-muted-foreground"
-                          title="Delete Pack"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </TableCell>
+                    {canWrite && (
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleOpenEdit(pack)}
+                            className="h-8 w-8 hover:text-primary hover:bg-primary/10 rounded-lg"
+                            title="Edit Pack"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleOpenDelete(pack)}
+                            className="h-8 w-8 hover:text-rose-600 hover:bg-rose-500/10 rounded-lg text-muted-foreground"
+                            title="Delete Pack"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 )
               })
@@ -574,16 +656,18 @@ export function QuestionPacksPage() {
       {/* Create / Edit Modal */}
       {modalOpen && (
         <Suspense fallback={null}>
-          <PackModal
+          <CreditPackModal
+            key={packToEdit?.id || `create-${packTypeFilter}`}
             open={modalOpen}
             onOpenChange={setModalOpen}
             packToEdit={packToEdit}
+            defaultPackType={packTypeFilter}
           />
         </Suspense>
       )}
 
       {/* Delete Confirmation Dialog */}
-      <DeletePackDialog
+      <DeleteCreditPackDialog
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
         pack={packToDelete}
@@ -592,4 +676,4 @@ export function QuestionPacksPage() {
   )
 }
 
-export default QuestionPacksPage
+export default CreditPacksPage

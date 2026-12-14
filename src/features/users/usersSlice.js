@@ -113,6 +113,10 @@ const usersSlice = createSlice({
                     updated.credit_balance !== undefined ? updated.credit_balance : u.credit_balance,
                   report_credits:
                     updated.report_credits !== undefined ? updated.report_credits : u.report_credits,
+                  yearly_forecast_credits:
+                    updated.yearly_forecast_credits !== undefined
+                      ? updated.yearly_forecast_credits
+                      : u.yearly_forecast_credits,
                 }
               : u
           )
@@ -127,6 +131,10 @@ const usersSlice = createSlice({
                 updated.report_credits !== undefined
                   ? updated.report_credits
                   : state.selectedUser.report_credits,
+              yearly_forecast_credits:
+                updated.yearly_forecast_credits !== undefined
+                  ? updated.yearly_forecast_credits
+                  : state.selectedUser.yearly_forecast_credits,
             }
           }
         }

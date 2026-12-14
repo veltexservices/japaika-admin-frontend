@@ -3,11 +3,17 @@ import api from '@/lib/api'
 
 export const fetchOrdersThunk = createAsyncThunk(
   'orders/fetchOrders',
-  async ({ page = 1, limit = 20, status = '', search = '' } = {}, { rejectWithValue }) => {
+  async (
+    { page = 1, limit = 20, status = '', product_type = '', search = '' } = {},
+    { rejectWithValue }
+  ) => {
     try {
       const params = { page, limit }
       if (status && status !== 'all') {
         params.status = status
+      }
+      if (product_type && product_type !== 'all') {
+        params.product_type = product_type
       }
       if (search && search.trim()) {
         params.search = search.trim()

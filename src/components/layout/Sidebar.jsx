@@ -3,7 +3,6 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
   Users,
-  FileText,
   ChevronLeft,
   ShieldCheck,
   Receipt,
@@ -27,7 +26,6 @@ import { toast } from 'sonner'
 const ICON_MAP = {
   LayoutDashboard,
   Users,
-  FileText,
   Receipt,
   Tag,
   Package,

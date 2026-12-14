@@ -54,8 +54,10 @@ export const updateUserStatusThunk = createAsyncThunk(
 )
 
 /**
- * Adjust user credits (Question Credits `credit_balance` or Report Credits `report_credits`: add, deduct, set)
- * Also supports direct shorthand payloads (`credit_balance`, `report_credits`, `report_credit`).
+ * Adjust user credits (Question Credits `credit_balance`, Report Credits `report_credits`,
+ * or Yearly Forecast Credits `yearly_forecast_credits`: add, deduct, set).
+ * Also supports direct shorthand payloads (`credit_balance`, `report_credits`, `report_credit`,
+ * `yearly_forecast_credits`, `yearly_forecast_credit`).
  */
 export const adjustUserCreditsThunk = createAsyncThunk(
   'users/adjustUserCredits',
@@ -69,6 +71,8 @@ export const adjustUserCreditsThunk = createAsyncThunk(
       credit_balance,
       report_credits,
       report_credit,
+      yearly_forecast_credits,
+      yearly_forecast_credit,
     },
     { rejectWithValue }
   ) => {
@@ -81,6 +85,16 @@ export const adjustUserCreditsThunk = createAsyncThunk(
           credit_type,
           action,
           amount: Number(amount),
+          reason: trimmedReason,
+        }
+      } else if (yearly_forecast_credit !== undefined) {
+        payload = {
+          yearly_forecast_credit: Number(yearly_forecast_credit),
+          reason: trimmedReason,
+        }
+      } else if (yearly_forecast_credits !== undefined) {
+        payload = {
+          yearly_forecast_credits: Number(yearly_forecast_credits),
           reason: trimmedReason,
         }
       } else if (report_credit !== undefined) {

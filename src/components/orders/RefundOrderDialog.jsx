@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { refundOrderThunk } from '@/features/orders/ordersApi'
+import { getPackTypeMeta } from '@/lib/constants'
 import {
   RotateCcw,
   AlertTriangle,
@@ -156,21 +157,23 @@ export function RefundOrderDialog({ open, onOpenChange, order, onSuccess }) {
                   {order.item_title || order.product_code || '—'}
                 </span>
               </div>
-              {order.credits_to_grant > 0 && (
-                <div className="flex items-center justify-between text-amber-600 dark:text-amber-400 font-medium">
-                  <span className="flex items-center gap-1">
-                    <Coins className="w-3.5 h-3.5" />
-                    {order.product_type === 'report_pack'
-                      ? 'Report Credits to Reclaim:'
-                      : 'Question Credits to Reclaim:'}
-                  </span>
-                  <span>
-                    -{order.credits_to_grant}{' '}
-                    {order.product_type === 'report_pack' ? 'Report' : 'Question'} Credit
-                    {Number(order.credits_to_grant) === 1 ? '' : 's'}
-                  </span>
-                </div>
-              )}
+              {order.credits_to_grant > 0 && (() => {
+                const typeMeta = getPackTypeMeta(order.product_type)
+                return (
+                  <div className="flex items-center justify-between text-amber-600 dark:text-amber-400 font-medium">
+                    <span className="flex items-center gap-1">
+                      <Coins className="w-3.5 h-3.5" />
+                      {typeMeta.creditLabel} to Reclaim:
+                    </span>
+                    <span>
+                      -{order.credits_to_grant}{' '}
+                      {Number(order.credits_to_grant) === 1
+                        ? typeMeta.creditSingular
+                        : typeMeta.creditLabel}
+                    </span>
+                  </div>
+                )
+              })()}
               {order.razorpay_payment_id && (
                 <div className="flex items-center justify-between pt-1 border-t border-border/40">
                   <span className="text-muted-foreground">Razorpay Payment ID:</span>

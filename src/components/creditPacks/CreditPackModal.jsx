@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   Dialog,
@@ -13,12 +13,18 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
-import { createPackThunk, updatePackThunk } from '@/features/packs/packsApi'
-import { clearPacksError } from '@/features/packs/packsSlice'
+import {
+  createCreditPackThunk,
+  updateCreditPackThunk,
+} from '@/features/creditPacks/creditPacksApi'
+import { clearCreditPacksError } from '@/features/creditPacks/creditPacksSlice'
 import { fetchCouponsThunk } from '@/features/coupons/couponsApi'
+import { PACK_TYPES, getPackTypeMeta } from '@/lib/constants'
 import {
   Package,
   Sparkles,
+  FileText,
+  CalendarRange,
   Loader2,
   AlertCircle,
   Coins,
@@ -29,9 +35,19 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 
-const DEFAULT_PRICES = {
-  INR: { basePrice: '1399' },
-  USD: { basePrice: '14.99' },
+const DEFAULT_PRICES_BY_TYPE = {
+  questions: {
+    INR: { basePrice: '1399' },
+    USD: { basePrice: '14.99' },
+  },
+  report_pack: {
+    INR: { basePrice: '2999' },
+    USD: { basePrice: '29.99' },
+  },
+  yearly_forecast: {
+    INR: { basePrice: '799' },
+    USD: { basePrice: '9.99' },
+  },
 }
 
 const CURRENCIES = [
@@ -40,11 +56,17 @@ const CURRENCIES = [
 ]
 
 const TIERS = [
-  { id: 'silver', label: 'Silver', color: 'border-slate-400/40 text-slate-700 dark:text-slate-300 bg-slate-500/10' },
-  { id: 'gold', label: 'Gold', color: 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10' },
-  { id: 'diamond', label: 'Diamond', color: 'border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/10' },
-  { id: 'custom', label: 'Custom', color: 'border-purple-500/40 text-purple-600 dark:text-purple-400 bg-purple-500/10' },
+  { id: 'silver', label: 'Silver' },
+  { id: 'gold', label: 'Gold' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'custom', label: 'Custom' },
 ]
+
+const PACK_TYPE_ICONS = {
+  questions: Sparkles,
+  report_pack: FileText,
+  yearly_forecast: CalendarRange,
+}
 
 function parsePrices(prices) {
   if (!prices) return {}
@@ -59,84 +81,108 @@ function parsePrices(prices) {
   return {}
 }
 
-export function PackModal({ open, onOpenChange, packToEdit = null }) {
+function buildDerivedCode(packType, packName, creditCount) {
+  const meta = getPackTypeMeta(packType)
+  const slug = (packName || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  if (!slug) return ''
+  const countPart = creditCount ? `_${creditCount}` : ''
+  return `${meta.codePrefix}${slug}${countPart}`
+}
+
+export function CreditPackModal({
+  open,
+  onOpenChange,
+  packToEdit = null,
+  defaultPackType = 'questions',
+}) {
   const dispatch = useDispatch()
-  const { isSubmitting, error } = useSelector((state) => state.packs)
+  const { isSubmitting, error } = useSelector((state) => state.creditPacks)
   const { coupons } = useSelector((state) => state.coupons)
 
   const isEdit = Boolean(packToEdit)
+  const initialType =
+    packToEdit?.pack_type ||
+    (defaultPackType && defaultPackType !== 'all'
+      ? defaultPackType
+      : 'questions')
 
-  const [name, setName] = useState('')
-  const [code, setCode] = useState('')
-  const [title, setTitle] = useState('')
-  const [tier, setTier] = useState('silver')
-  const [credits, setCredits] = useState('5')
-  const [sortOrder, setSortOrder] = useState('1')
-  const [isActive, setIsActive] = useState(true)
-  const [defaultCouponId, setDefaultCouponId] = useState('')
+  const [packType, setPackType] = useState(initialType)
+  const [name, setName] = useState(packToEdit?.name || '')
+  const [code, setCode] = useState(packToEdit?.code || '')
+  const [codeManuallyEdited, setCodeManuallyEdited] = useState(isEdit)
+  const [title, setTitle] = useState(packToEdit?.title || '')
+  const [tier, setTier] = useState(
+    packToEdit?.tier?.toLowerCase() ||
+      (initialType === 'questions' ? 'silver' : 'custom')
+  )
+  const [credits, setCredits] = useState(
+    packToEdit?.credits !== undefined
+      ? String(packToEdit.credits)
+      : initialType === 'questions'
+      ? '5'
+      : '1'
+  )
+  const [sortOrder, setSortOrder] = useState(
+    packToEdit?.sort_order !== undefined ? String(packToEdit.sort_order) : '1'
+  )
+  const [isActive, setIsActive] = useState(packToEdit?.is_active !== false)
+  const [defaultCouponId, setDefaultCouponId] = useState(
+    packToEdit?.default_coupon_id || ''
+  )
 
-  // Multi-Currency Prices state: { INR: { basePrice: '' }, USD: { basePrice: '' } }
-  const [prices, setPrices] = useState({
-    INR: { basePrice: '' },
-    USD: { basePrice: '' },
+  // Multi-Currency Base Prices: { INR: { basePrice: '' }, USD: { basePrice: '' } }
+  const [prices, setPrices] = useState(() => {
+    if (packToEdit) {
+      const parsed = parsePrices(packToEdit.prices)
+      return {
+        INR: {
+          basePrice:
+            parsed.INR?.basePrice !== undefined
+              ? String(parsed.INR.basePrice)
+              : '',
+        },
+        USD: {
+          basePrice:
+            parsed.USD?.basePrice !== undefined
+              ? String(parsed.USD.basePrice)
+              : '',
+        },
+      }
+    }
+    return (
+      DEFAULT_PRICES_BY_TYPE[initialType] || DEFAULT_PRICES_BY_TYPE.questions
+    )
   })
 
   const [validationError, setValidationError] = useState('')
 
-  // Load active coupons if not already present
   useEffect(() => {
     if (open && coupons.length === 0) {
       dispatch(fetchCouponsThunk({ is_active: 'true' }))
     }
   }, [open, coupons.length, dispatch])
 
-  const resetForm = useCallback(() => {
-    setName('')
-    setCode('')
-    setTitle('')
-    setTier('silver')
-    setCredits('5')
-    setSortOrder('1')
-    setIsActive(true)
-    setDefaultCouponId('')
-    setPrices(DEFAULT_PRICES)
-    setValidationError('')
-    dispatch(clearPacksError())
-  }, [dispatch])
+  const typeMeta = getPackTypeMeta(packType)
 
-  useEffect(() => {
-    if (packToEdit) {
-      setName(packToEdit.name || '')
-      setCode(packToEdit.code || '')
-      setTitle(packToEdit.title || '')
-      setTier(packToEdit.tier?.toLowerCase() || 'silver')
-      setCredits(String(packToEdit.credits ?? '5'))
-      setSortOrder(String(packToEdit.sort_order ?? '1'))
-      setIsActive(packToEdit.is_active !== false)
-      setDefaultCouponId(packToEdit.default_coupon_id || '')
-
-      const parsed = parsePrices(packToEdit.prices)
-      const inrBase =
-        parsed.INR?.basePrice !== undefined
-          ? parsed.INR.basePrice
-          : parsed.INR?.originalPrice !== undefined
-          ? parsed.INR.originalPrice
-          : parsed.INR?.offerPrice ?? ''
-      const usdBase =
-        parsed.USD?.basePrice !== undefined
-          ? parsed.USD.basePrice
-          : parsed.USD?.originalPrice !== undefined
-          ? parsed.USD.originalPrice
-          : parsed.USD?.offerPrice ?? ''
-
-      setPrices({
-        INR: { basePrice: inrBase !== '' ? String(inrBase) : '' },
-        USD: { basePrice: usdBase !== '' ? String(usdBase) : '' },
-      })
-    } else {
-      resetForm()
+  const handlePackTypeChange = (nextType) => {
+    setPackType(nextType)
+    if (!isEdit) {
+      if (!codeManuallyEdited && name.trim()) {
+        setCode(buildDerivedCode(nextType, name, credits))
+      }
+      if (!name.trim()) {
+        setPrices(
+          DEFAULT_PRICES_BY_TYPE[nextType] || DEFAULT_PRICES_BY_TYPE.questions
+        )
+        setCredits(nextType === 'questions' ? '5' : '1')
+        setTier(nextType === 'questions' ? 'silver' : 'custom')
+      }
     }
-  }, [packToEdit, open, resetForm])
+  }
 
   const handlePriceChange = (currCode, value) => {
     setPrices((prev) => ({
@@ -149,14 +195,13 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
 
   const handleClose = () => {
     if (isSubmitting) return
+    setValidationError('')
+    dispatch(clearCreditPacksError())
     onOpenChange(false)
-    resetForm()
   }
 
-  // Find linked coupon for live computation
   const selectedCoupon = coupons.find((c) => c.id === defaultCouponId)
 
-  // Compute live effective price calculation for admin preview
   const livePreview = (() => {
     if (!selectedCoupon) return null
     const val = Number(selectedCoupon.discount_value) || 0
@@ -188,12 +233,18 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
       INR: {
         basePrice: inrBase,
         discountAmount: inrDiscount,
-        effectivePrice: Math.max(0, Math.round((inrBase - inrDiscount) * 100) / 100),
+        effectivePrice: Math.max(
+          0,
+          Math.round((inrBase - inrDiscount) * 100) / 100
+        ),
       },
       USD: {
         basePrice: usdBase,
         discountAmount: usdDiscount,
-        effectivePrice: Math.max(0, Math.round((usdBase - usdDiscount) * 100) / 100),
+        effectivePrice: Math.max(
+          0,
+          Math.round((usdBase - usdDiscount) * 100) / 100
+        ),
       },
     }
   })()
@@ -214,7 +265,6 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
       return
     }
 
-    // Build prices object with single basePrice validation
     const formattedPrices = {}
     for (const curr of CURRENCIES) {
       const base = parseFloat(prices[curr.code]?.basePrice)
@@ -229,7 +279,11 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
       }
     }
 
+    const creditUnit =
+      numCredits === 1 ? typeMeta.creditSingular : typeMeta.creditLabel
+
     const payload = {
+      pack_type: packType,
       name: cleanName,
       credits: numCredits,
       tier,
@@ -237,33 +291,31 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
       is_active: isActive,
       prices: formattedPrices,
       default_coupon_id: defaultCouponId || null,
+      title: title.trim() || `${cleanName} (${numCredits} ${creditUnit})`,
     }
 
     if (code.trim()) {
       payload.code = code.trim().toLowerCase().replace(/\s+/g, '_')
     }
-    if (title.trim()) {
-      payload.title = title.trim()
-    } else {
-      payload.title = `${cleanName} Pack (${numCredits} Questions)`
-    }
 
     let result
     if (isEdit) {
-      result = await dispatch(updatePackThunk({ id: packToEdit.id, packData: payload }))
-      if (updatePackThunk.fulfilled.match(result)) {
-        toast.success(`Question Pack "${cleanName}" updated successfully!`)
+      result = await dispatch(
+        updateCreditPackThunk({ id: packToEdit.id, packData: payload })
+      )
+      if (updateCreditPackThunk.fulfilled.match(result)) {
+        toast.success(`Credit pack "${cleanName}" updated successfully!`)
         handleClose()
       } else {
-        toast.error(result.payload || 'Failed to update question pack.')
+        toast.error(result.payload || 'Failed to update credit pack.')
       }
     } else {
-      result = await dispatch(createPackThunk(payload))
-      if (createPackThunk.fulfilled.match(result)) {
-        toast.success(`Question Pack "${cleanName}" created successfully!`)
+      result = await dispatch(createCreditPackThunk(payload))
+      if (createCreditPackThunk.fulfilled.match(result)) {
+        toast.success(`Credit pack "${cleanName}" created successfully!`)
         handleClose()
       } else {
-        toast.error(result.payload || 'Failed to create question pack.')
+        toast.error(result.payload || 'Failed to create credit pack.')
       }
     }
   }
@@ -280,10 +332,10 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
               </div>
               <div>
                 <DialogTitle className="text-xl font-bold tracking-tight text-foreground">
-                  {isEdit ? 'Edit Question Pack' : 'Create Question Pack'}
+                  {isEdit ? 'Edit Credit Pack' : 'Create Credit Pack'}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                  Configure question credits, tier access, and multi-currency pricing.
+                  Configure pack category, credit allocation, base pricing, and auto-applied offer coupon.
                 </DialogDescription>
               </div>
             </div>
@@ -299,31 +351,82 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
             </div>
           )}
 
-          {/* Basic Info: Name, Credits, Tier */}
+          {/* Pack Type Selector */}
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Pack Category *
+            </Label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {PACK_TYPES.map((pt) => {
+                const Icon = PACK_TYPE_ICONS[pt.id] || Package
+                const isSelected = packType === pt.id
+                return (
+                  <button
+                    type="button"
+                    key={pt.id}
+                    onClick={() => handlePackTypeChange(pt.id)}
+                    className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
+                      isSelected
+                        ? 'border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary'
+                        : 'border-border/60 bg-background/50 hover:bg-muted/40 text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <Icon className="w-4 h-4" />
+                      {isSelected && (
+                        <span className="w-2 h-2 rounded-full bg-primary" />
+                      )}
+                    </div>
+                    <span className="text-xs font-semibold text-foreground">
+                      {pt.label}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      Grants {pt.creditLabel}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Basic Info: Name, Credits, Tier, Sort Order */}
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="pack-name" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <Label
+                  htmlFor="pack-name"
+                  className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                >
                   Pack Name *
                 </Label>
                 <Input
                   id="pack-name"
                   value={name}
                   onChange={(e) => {
-                    setName(e.target.value)
-                    if (!isEdit && !code) {
-                      setCode(`pack_${e.target.value.toLowerCase().replace(/[^a-z0-9]/g, '_')}_${credits}`)
+                    const nextName = e.target.value
+                    setName(nextName)
+                    if (!isEdit && !codeManuallyEdited) {
+                      setCode(buildDerivedCode(packType, nextName, credits))
                     }
                   }}
-                  placeholder="e.g. Starter Boost or Gold"
+                  placeholder={
+                    packType === 'questions'
+                      ? 'e.g. Gold'
+                      : packType === 'report_pack'
+                      ? 'e.g. Artha Sutram Bundle'
+                      : 'e.g. Yearly Forecast'
+                  }
                   required
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="pack-credits" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Label
+                  htmlFor="pack-credits"
+                  className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
+                >
                   <Coins className="w-3.5 h-3.5 text-primary" />
-                  Question Credits Granted *
+                  {typeMeta.creditLabel} Granted *
                 </Label>
                 <Input
                   id="pack-credits"
@@ -332,9 +435,10 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
                   step="1"
                   value={credits}
                   onChange={(e) => {
-                    setCredits(e.target.value)
-                    if (!isEdit && name) {
-                      setCode(`pack_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}_${e.target.value}`)
+                    const nextCredits = e.target.value
+                    setCredits(nextCredits)
+                    if (!isEdit && !codeManuallyEdited && name.trim()) {
+                      setCode(buildDerivedCode(packType, name, nextCredits))
                     }
                   }}
                   placeholder="e.g. 5"
@@ -369,16 +473,19 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
                 </div>
               </div>
 
-              {/* Sort Order & Code */}
+              {/* Sort Order */}
               <div className="space-y-1.5">
-                <Label htmlFor="sort-order" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Label
+                  htmlFor="sort-order"
+                  className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
+                >
                   <ArrowUpDown className="w-3.5 h-3.5 text-primary" />
                   Display Sort Order
                 </Label>
                 <Input
                   id="sort-order"
                   type="number"
-                  min="1"
+                  min="0"
                   step="1"
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value)}
@@ -390,27 +497,48 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="pack-code" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <Label
+                  htmlFor="pack-code"
+                  className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                >
                   Pack Code (Identifier)
                 </Label>
                 <Input
                   id="pack-code"
                   value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="e.g. pack_starter_5"
+                  onChange={(e) => {
+                    setCodeManuallyEdited(true)
+                    setCode(e.target.value)
+                  }}
+                  placeholder={
+                    packType === 'questions'
+                      ? 'e.g. pack_gold_12'
+                      : packType === 'report_pack'
+                      ? 'e.g. report_pack_2'
+                      : 'e.g. yearly_forecast_1'
+                  }
                   className="font-mono text-xs"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="pack-title" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <Label
+                  htmlFor="pack-title"
+                  className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                >
                   Custom Display Title
                 </Label>
                 <Input
                   id="pack-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Starter Boost Pack (5 Questions)"
+                  placeholder={
+                    packType === 'questions'
+                      ? 'e.g. Gold Question Pack (12 Questions)'
+                      : packType === 'report_pack'
+                      ? 'e.g. Deep Report Bundle (2 Reports)'
+                      : 'e.g. Personalized Yearly Forecast (1 Year)'
+                  }
                 />
               </div>
             </div>
@@ -424,7 +552,7 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
                 Multi-Currency Base Price *
               </Label>
               <span className="text-[11px] text-muted-foreground">
-                Set base catalogue selling price for INR and USD
+                Common base catalogue price for INR and USD
               </span>
             </div>
 
@@ -510,14 +638,14 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
                         : `₹${Number(c.discount_value).toFixed(2)} OFF`
                     return (
                       <option key={c.id} value={c.id}>
-                        {c.code} — {discountText} ({c.description || 'Promotional offer'})
+                        {c.code} — {discountText} (
+                        {c.description || 'Promotional offer'})
                       </option>
                     )
                   })}
               </select>
             </div>
 
-            {/* Live Calculation Preview Banner */}
             {livePreview ? (
               <div className="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 space-y-2">
                 <div className="flex items-center justify-between">
@@ -554,7 +682,8 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
                     </div>
                     {livePreview.INR.discountAmount > 0 && (
                       <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                        Save ₹{livePreview.INR.discountAmount.toLocaleString('en-IN')}
+                        Save ₹
+                        {livePreview.INR.discountAmount.toLocaleString('en-IN')}
                       </span>
                     )}
                   </div>
@@ -592,7 +721,7 @@ export function PackModal({ open, onOpenChange, packToEdit = null }) {
           <div className="flex items-center justify-between p-3.5 rounded-xl border border-border/60 bg-muted/20">
             <div className="space-y-0.5">
               <Label className="text-sm font-semibold text-foreground">
-                Active & Available for Purchase
+                Active &amp; Available for Purchase
               </Label>
               <p className="text-xs text-muted-foreground">
                 If enabled, users can select and buy this pack in storefront checkout.

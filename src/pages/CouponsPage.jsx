@@ -7,7 +7,7 @@ import {
   toggleCouponSpecialOfferThunk,
   fetchActiveSpecialOfferThunk,
 } from '@/features/coupons/couponsApi'
-import { fetchPacksThunk } from '@/features/packs/packsApi'
+import { fetchCreditPacksThunk } from '@/features/creditPacks/creditPacksApi'
 import {
   Table,
   TableBody,
@@ -27,7 +27,7 @@ const CreateCouponModal = lazy(() =>
     default: m.CreateCouponModal,
   }))
 )
-import { parseArray } from '@/lib/constants'
+import { parseArray, getPackTypeMeta } from '@/lib/constants'
 import {
   Tag,
   Plus,
@@ -102,7 +102,7 @@ export function CouponsPage() {
     togglingVisibilityId,
     togglingSpecialOfferId,
   } = useSelector((state) => state.coupons)
-  const { packs } = useSelector((state) => state.packs)
+  const { packs } = useSelector((state) => state.creditPacks)
 
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -148,7 +148,7 @@ export function CouponsPage() {
       })
     )
     dispatch(fetchActiveSpecialOfferThunk())
-    dispatch(fetchPacksThunk())
+    dispatch(fetchCreditPacksThunk())
   }, [dispatch, debouncedSearch, statusFilter, visibilityFilter, specialOfferFilter])
 
   useEffect(() => {
@@ -626,25 +626,52 @@ export function CouponsPage() {
                     <TableCell>
                       {(() => {
                         const codes = parseArray(coupon.applicable_products)
-                        return codes.length > 0 ? (
-                          <div className="flex flex-wrap gap-1 max-w-[180px]">
-                            {codes.map((code) => {
-                              const pack = packs.find((p) => p.code === code)
-                              return (
-                                <Badge
-                                  key={code}
-                                  variant="outline"
-                                  className="text-[10px] font-mono px-1.5 py-0"
-                                >
-                                  {pack ? `${pack.name} (${pack.credits}Q)` : code}
-                                </Badge>
-                              )
-                            })}
+                        const linkedPacks = parseArray(coupon.credit_packs)
+                        return (
+                          <div className="flex flex-col gap-1 max-w-[210px]">
+                            {codes.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {codes.map((code) => {
+                                  const pack = packs.find((p) => p.code === code)
+                                  const meta = pack
+                                    ? getPackTypeMeta(pack.pack_type)
+                                    : null
+                                  return (
+                                    <Badge
+                                      key={code}
+                                      variant="outline"
+                                      className="text-[10px] font-mono px-1.5 py-0"
+                                    >
+                                      {pack
+                                        ? `${pack.name} (${pack.credits}${meta.shortUnit})`
+                                        : code}
+                                    </Badge>
+                                  )
+                                })}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground font-medium">
+                                All Credit Packs
+                              </span>
+                            )}
+                            {linkedPacks.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {linkedPacks.map((lp) => {
+                                  const meta = getPackTypeMeta(lp.pack_type)
+                                  return (
+                                    <Badge
+                                      key={lp.id || lp.code}
+                                      variant="outline"
+                                      className={`text-[9px] font-mono px-1.5 py-0 ${meta.badgeClass}`}
+                                      title={`Default auto-applied coupon on ${lp.name} (${meta.label})`}
+                                    >
+                                      Default: {lp.name}
+                                    </Badge>
+                                  )
+                                })}
+                              </div>
+                            )}
                           </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground font-medium">
-                            All Packs
-                          </span>
                         )
                       })()}
                     </TableCell>

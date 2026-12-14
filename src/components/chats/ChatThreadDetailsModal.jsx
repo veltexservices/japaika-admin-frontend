@@ -25,6 +25,7 @@ import {
   HelpCircle,
   Clock,
   Shield,
+  CalendarRange,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -184,7 +185,7 @@ export function ChatThreadDetailsModal({ open, onOpenChange, thread, loading }) 
                   </Badge>
                 </div>
 
-                <div className="flex items-center gap-4 text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
                   <span className="flex items-center gap-1 font-mono">
                     <Coins className="size-3 text-primary" />
                     <span>Question Credits:</span>
@@ -195,6 +196,13 @@ export function ChatThreadDetailsModal({ open, onOpenChange, thread, loading }) 
                     <span>Report Credits:</span>
                     <strong className="text-foreground">{thread.user.report_credits ?? 0}</strong>
                   </span>
+                  {thread.user.yearly_forecast_credits !== undefined && (
+                    <span className="flex items-center gap-1 font-mono">
+                      <CalendarRange className="size-3 text-amber-500" />
+                      <span>Yearly Forecast:</span>
+                      <strong className="text-foreground">{thread.user.yearly_forecast_credits}</strong>
+                    </span>
+                  )}
                 </div>
               </div>
             )}

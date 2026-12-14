@@ -21,14 +21,9 @@ const OrdersPage = lazy(() =>
 const CouponsPage = lazy(() =>
   import('@/pages/CouponsPage').then((m) => ({ default: m.CouponsPage }))
 )
-const QuestionPacksPage = lazy(() =>
-  import('@/pages/QuestionPacksPage').then((m) => ({
-    default: m.QuestionPacksPage,
-  }))
-)
-const ReportPacksPage = lazy(() =>
-  import('@/pages/ReportPacksPage').then((m) => ({
-    default: m.ReportPacksPage,
+const CreditPacksPage = lazy(() =>
+  import('@/pages/CreditPacksPage').then((m) => ({
+    default: m.CreditPacksPage,
   }))
 )
 const BlogsPage = lazy(() =>
@@ -128,18 +123,10 @@ export default function App() {
                 }
               />
               <Route
-                path="question-packs"
+                path="credit-packs"
                 element={
-                  <ProtectedRoute permission="question_packs:read">
-                    <QuestionPacksPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="report-packs"
-                element={
-                  <ProtectedRoute permission="report_packs:read">
-                    <ReportPacksPage />
+                  <ProtectedRoute permission="credit_packs:read">
+                    <CreditPacksPage />
                   </ProtectedRoute>
                 }
               />

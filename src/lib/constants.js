@@ -10,13 +10,55 @@ export const STORAGE_KEYS = {
   THEME: 'japaika_admin_theme',
 }
 
+export const PACK_TYPES = [
+  {
+    id: 'questions',
+    label: 'Questions',
+    pluralLabel: 'Question Packs',
+    creditLabel: 'Question Credits',
+    creditSingular: 'Question Credit',
+    shortUnit: 'Q',
+    codePrefix: 'pack_',
+    badgeClass:
+      'border-primary/40 text-primary bg-primary/10',
+  },
+  {
+    id: 'report_pack',
+    label: 'Reports',
+    pluralLabel: 'Report Packs',
+    creditLabel: 'Report Credits',
+    creditSingular: 'Report Credit',
+    shortUnit: 'R',
+    codePrefix: 'report_pack_',
+    badgeClass:
+      'border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/10',
+  },
+  {
+    id: 'yearly_forecast',
+    label: 'Yearly Forecast',
+    pluralLabel: 'Yearly Forecast Packs',
+    creditLabel: 'Yearly Forecast Credits',
+    creditSingular: 'Yearly Forecast Credit',
+    shortUnit: 'YF',
+    codePrefix: 'yearly_forecast_',
+    badgeClass:
+      'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10',
+  },
+]
+
+export function getPackTypeMeta(packType) {
+  return (
+    PACK_TYPES.find((pt) => pt.id === packType) ||
+    PACK_TYPES[0]
+  )
+}
+
 export const PERMISSION_MODULES = [
   { key: 'dashboard', label: 'Dashboard', actions: ['read'] },
   { key: 'users', label: 'Users', actions: ['read', 'write'] },
   { key: 'orders', label: 'Orders', actions: ['read', 'write'] },
   { key: 'coupons', label: 'Coupons', actions: ['read', 'write'] },
-  { key: 'question_packs', label: 'Question Packs', actions: ['read', 'write'] },
-  { key: 'report_packs', label: 'Report Packs', actions: ['read', 'write'] },
+  { key: 'credit_packs', label: 'Credit Packs', actions: ['read', 'write'] },
   { key: 'blogs', label: 'Blogs', actions: ['read', 'write'] },
   { key: 'doshas', label: 'Vedic Doshas', actions: ['read', 'write'] },
   { key: 'faqs', label: 'FAQs', actions: ['read', 'write'] },
@@ -51,16 +93,10 @@ export const NAV_ITEMS = [
     permission: 'coupons:read',
   },
   {
-    title: 'Question Packs',
-    path: '/question-packs',
+    title: 'Credit Packs',
+    path: '/credit-packs',
     icon: 'Package',
-    permission: 'question_packs:read',
-  },
-  {
-    title: 'Report Packs',
-    path: '/report-packs',
-    icon: 'FileText',
-    permission: 'report_packs:read',
+    permission: 'credit_packs:read',
   },
   {
     title: 'Blogs',
@@ -129,7 +165,23 @@ export function hasPermission(admin, requiredPerm) {
 
   if (requiredPerm.endsWith(':read')) {
     const moduleKey = requiredPerm.split(':')[0]
-    return perms.includes(`${moduleKey}:write`)
+    if (perms.includes(`${moduleKey}:write`)) return true
+  }
+
+  // Backward compatibility with existing stored legacy permission keys
+  if (requiredPerm === 'credit_packs:read') {
+    return (
+      perms.includes('question_packs:read') ||
+      perms.includes('question_packs:write') ||
+      perms.includes('report_packs:read') ||
+      perms.includes('report_packs:write')
+    )
+  }
+  if (requiredPerm === 'credit_packs:write') {
+    return (
+      perms.includes('question_packs:write') ||
+      perms.includes('report_packs:write')
+    )
   }
 
   return false
